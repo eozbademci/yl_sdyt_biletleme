@@ -131,6 +131,8 @@ components:
           type: string
           format: password
           minLength: 8
+          maxLength: 72
+          description: bcrypt sınırı nedeniyle en fazla 72 bayt
         fullName:
           type: string
           minLength: 2

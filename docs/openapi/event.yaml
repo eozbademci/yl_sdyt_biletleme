@@ -1,0 +1,279 @@
+openapi: 3.0.3
+info:
+  title: Event Service API
+  version: 2.0.0
+  description: |
+    Etkinlik yönetimi ve kontenjan takibi.
+    Kontenjan ayırma ve iade işlemleri REST üzerinden değil, RabbitMQ üzerinden yapılır
+    (`reserve.seat` → `seat.reserved` / `seat.rejected`, `release.seat` → `seat.released`).
+    Etkinlik listeleme v1 ve v2 olarak birlikte sunulur.
+servers:
+  - url: http://localhost:8000
+    description: API Gateway
+
+tags:
+  - name: events
+    description: Etkinlik işlemleri
+
+paths:
+  /api/v1/events:
+    get:
+      tags: [events]
+      operationId: listEventsV1
+      summary: Etkinlikleri listele (v1, sayfalama yok)
+      deprecated: true
+      description: v2 tercih edilmelidir. Geriye dönük uyumluluk için tutulur.
+      security: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Etkinlik listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventV1'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+    post:
+      tags: [events]
+      operationId: createEvent
+      summary: Etkinlik oluştur (ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+      responses:
+        '201':
+          description: Etkinlik oluşturuldu
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/events/12
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventV2'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+
+  /api/v2/events:
+    get:
+      tags: [events]
+      operationId: listEventsV2
+      summary: Etkinlikleri listele (v2, sayfalama ve kalan kontenjan)
+      security: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EventStatus'
+      responses:
+        '200':
+          description: Sayfalı etkinlik listesi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPage'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+
+  /api/v1/events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: './common.yaml#/components/parameters/CorrelationId'
+    get:
+      tags: [events]
+      operationId: getEvent
+      summary: Etkinlik detayı
+      security: []
+      responses:
+        '200':
+          description: Etkinlik
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventV2'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+    put:
+      tags: [events]
+      operationId: updateEvent
+      summary: Etkinliği güncelle (ADMIN)
+      description: Kapasite, ayrılmış koltuk sayısının altına düşürülemez (409).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreate'
+      responses:
+        '200':
+          description: Güncellendi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventV2'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+
+  /api/v1/events/{eventId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/EventId'
+      - $ref: './common.yaml#/components/parameters/CorrelationId'
+    post:
+      tags: [events]
+      operationId: cancelEvent
+      summary: Etkinliği iptal et (ADMIN)
+      description: Etkinlik CANCELLED olur ve `event.cancelled` olayı yayınlanır; Ticket servisi ilgili biletleri iade sürecine alır.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Etkinlik iptal edildi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventV2'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+
+  parameters:
+    EventId:
+      name: eventId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    EventStatus:
+      type: string
+      enum: [ACTIVE, CANCELLED, COMPLETED]
+
+    EventCreate:
+      type: object
+      required: [title, location, startsAt, capacity, price]
+      properties:
+        title:
+          type: string
+          minLength: 3
+          example: Yapay Zekâ Söyleşisi
+        description:
+          type: string
+        location:
+          type: string
+          example: Konferans Salonu A
+        startsAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+          example: 100
+        price:
+          type: number
+          format: double
+          minimum: 0
+          example: 50
+
+    EventV1:
+      type: object
+      required: [id, title, location, startsAt, capacity, price]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        location:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        capacity:
+          type: integer
+        price:
+          type: number
+          format: double
+
+    EventV2:
+      allOf:
+        - $ref: '#/components/schemas/EventV1'
+        - type: object
+          required: [status, reservedSeats, remainingCapacity]
+          properties:
+            description:
+              type: string
+            status:
+              $ref: '#/components/schemas/EventStatus'
+            reservedSeats:
+              type: integer
+              example: 42
+            remainingCapacity:
+              type: integer
+              example: 58
+
+    EventPage:
+      type: object
+      required: [items, page, size, totalItems, totalPages]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventV2'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalItems:
+          type: integer
+        totalPages:
+          type: integer

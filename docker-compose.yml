@@ -1,0 +1,116 @@
+name: sdyt-biletleme
+
+# Tek komut: docker compose up --build
+# Dışarıya yalnızca gateway (8000) ve RabbitMQ yönetim paneli (15672) açılır.
+# Servislere doğrudan erişilemez; tüm istekler Kong üzerinden geçer.
+
+x-db-healthcheck: &db-healthcheck
+  test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+x-jwt-env: &jwt-env
+  JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
+  JWT_ISSUER: sdyt-auth-service
+
+services:
+  # ---------- Veritabanları (servis başına bir tane) ----------
+  auth-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth
+      POSTGRES_USER: auth
+      POSTGRES_PASSWORD: auth
+    volumes:
+      - auth-db-data:/var/lib/postgresql/data
+    healthcheck: *db-healthcheck
+
+  event-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: event
+      POSTGRES_USER: event
+      POSTGRES_PASSWORD: event
+    volumes:
+      - event-db-data:/var/lib/postgresql/data
+    healthcheck: *db-healthcheck
+
+  ticket-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ticket
+      POSTGRES_USER: ticket
+      POSTGRES_PASSWORD: ticket
+    volumes:
+      - ticket-db-data:/var/lib/postgresql/data
+    healthcheck: *db-healthcheck
+
+  payment-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payment
+      POSTGRES_USER: payment
+      POSTGRES_PASSWORD: payment
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    healthcheck: *db-healthcheck
+
+  # ---------- Mesaj kuyruğu ----------
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: sdyt
+      RABBITMQ_DEFAULT_PASS: sdyt
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ---------- Servisler ----------
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth/Dockerfile
+    environment:
+      <<: *jwt-env
+      SERVICE_NAME: auth-service
+      DATABASE_URL: postgresql+psycopg://auth:auth@auth-db:5432/auth
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kampus.edu.tr}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+
+  # ---------- API Gateway ----------
+  gateway:
+    image: kong:3.9
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /kong/kong.yml
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+      KONG_ADMIN_LISTEN: "off"
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_LOG_LEVEL: warn
+    volumes:
+      - ./gateway/kong.yml:/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  auth-db-data:
+  event-db-data:
+  ticket-db-data:
+  payment-db-data:

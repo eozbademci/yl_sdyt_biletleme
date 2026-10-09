@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: SDYT Biletleme - Ortak Bileşenler
+  version: 1.0.0
+  description: Tüm servislerin paylaştığı güvenlik, header, hata ve rol tanımları.
+paths: {}
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Auth servisinin ürettiği JWT. Claim'ler:
+        `sub` (kullanıcı id), `email`, `role` (STUDENT | ADMIN), `iss`, `exp`.
+
+  parameters:
+    CorrelationId:
+      name: X-Correlation-ID
+      in: header
+      required: false
+      description: İstek takibi için. Gönderilmezse gateway üretir; tüm servis loglarında ve mesajlarda taşınır.
+      schema:
+        type: string
+        format: uuid
+
+  headers:
+    CorrelationId:
+      description: İsteğe ait korelasyon ID'si.
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    Role:
+      type: string
+      enum: [STUDENT, ADMIN]
+
+    Problem:
+      type: object
+      description: RFC 7807 hata formatı. Tüm servislerde aynıdır.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          example: https://sdyt.local/errors/validation
+        title:
+          type: string
+          example: Doğrulama hatası
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: email alanı geçerli bir adres olmalıdır
+        instance:
+          type: string
+          example: /api/v1/auth/register
+        correlationId:
+          type: string
+          format: uuid
+        errors:
+          type: array
+          description: Alan bazlı doğrulama hataları (yalnızca 400'de).
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+  responses:
+    BadRequest:
+      description: Geçersiz girdi
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Token yok, geçersiz ya da süresi dolmuş
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Rol bu işleme yetkili değil
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Kaynak bulunamadı
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: Kaynak durumu isteği karşılamıyor (ör. kayıtlı e-posta, dolu kontenjan)
+      headers:
+        X-Correlation-ID:
+          $ref: '#/components/headers/CorrelationId'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

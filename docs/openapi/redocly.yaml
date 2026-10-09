@@ -1,0 +1,10 @@
+apis:
+  auth:
+    root: auth.yaml
+
+extends:
+  - recommended
+
+rules:
+  info-license: off
+  no-server-example.com: off

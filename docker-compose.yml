@@ -1,8 +1,9 @@
 name: sdyt-biletleme
 
 # Tek komut: docker compose up --build
-# Dışarıya yalnızca gateway (8000) ve RabbitMQ yönetim paneli (15672) açılır.
-# Servislere doğrudan erişilemez; tüm istekler Kong üzerinden geçer.
+# Dışarıya açık portlar: gateway (8000), web arayüzü (3000), merkezi log ekranı (9999)
+# ve RabbitMQ yönetim paneli (15672).
+# Servislere doğrudan erişilemez; tüm API istekleri Kong üzerinden geçer.
 
 x-db-healthcheck: &db-healthcheck
   test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -13,6 +14,9 @@ x-db-healthcheck: &db-healthcheck
 x-jwt-env: &jwt-env
   JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me-0123456789abcdef}
   JWT_ISSUER: sdyt-auth-service
+
+x-rabbit-env: &rabbit-env
+  RABBITMQ_URL: amqp://sdyt:sdyt@rabbitmq:5672/%2F
 
 services:
   # ---------- Veritabanları (servis başına bir tane) ----------
@@ -85,6 +89,73 @@ services:
       auth-db:
         condition: service_healthy
 
+  event-service:
+    build:
+      context: .
+      dockerfile: services/event/Dockerfile
+    environment:
+      <<: [*jwt-env, *rabbit-env]
+      SERVICE_NAME: event-service
+      DATABASE_URL: postgresql+psycopg://event:event@event-db:5432/event
+    depends_on:
+      event-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: services/payment/Dockerfile
+    environment:
+      <<: [*jwt-env, *rabbit-env]
+      SERVICE_NAME: payment-service
+      DATABASE_URL: postgresql+psycopg://payment:payment@payment-db:5432/payment
+    depends_on:
+      payment-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  ticket-service:
+    build:
+      context: .
+      dockerfile: services/ticket/Dockerfile
+    environment:
+      <<: [*jwt-env, *rabbit-env]
+      SERVICE_NAME: ticket-service
+      DATABASE_URL: postgresql+psycopg://ticket:ticket@ticket-db:5432/ticket
+      EVENT_SERVICE_URL: http://event-service:8000
+    depends_on:
+      ticket-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      event-service:
+        condition: service_healthy
+
+  # ---------- Serverless ----------
+  # AWS Lambda fonksiyonu; yerelde Lambda Runtime Interface Emulator ile çalışır.
+  notify-function:
+    build:
+      context: .
+      dockerfile: functions/notify/Dockerfile
+
+  # Kuyruktaki ticket.* olaylarını fonksiyona ileten tetikleyici (event source mapping).
+  function-trigger:
+    build:
+      context: .
+      dockerfile: functions/trigger/Dockerfile
+    environment:
+      <<: *rabbit-env
+      SERVICE_NAME: function-trigger
+      FUNCTION_URL: http://notify-function:8080/2015-03-31/functions/function/invocations
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      notify-function:
+        condition: service_started
+
   # ---------- API Gateway ----------
   gateway:
     image: kong:3.9
@@ -96,6 +167,9 @@ services:
       KONG_PROXY_ACCESS_LOG: /dev/stdout
       KONG_PROXY_ERROR_LOG: /dev/stderr
       KONG_LOG_LEVEL: warn
+      # Bir servis yeniden oluşturulup IP'si değişirse gateway eski adrese gitmesin.
+      KONG_DNS_VALID_TTL: "5"
+      KONG_DNS_STALE_TTL: "0"
     volumes:
       - ./gateway/kong.yml:/kong/kong.yml:ro
     ports:
@@ -103,11 +177,39 @@ services:
     depends_on:
       auth-service:
         condition: service_healthy
+      event-service:
+        condition: service_healthy
+      ticket-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "kong", "health"]
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # ---------- Web arayüzü ----------
+  # Statik dosyalar; tarayıcı API'ye yalnızca gateway (localhost:8000) üzerinden erişir.
+  frontend:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "3000:80"
+    depends_on:
+      - gateway
+
+  # ---------- Merkezi loglama ----------
+  # Tüm konteynerlerin JSON loglarını tek ekranda toplar; korelasyon ID'si ile aranabilir.
+  logs:
+    image: amir20/dozzle:latest
+    environment:
+      DOZZLE_NO_ANALYTICS: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "9999:8080"
 
 volumes:
   auth-db-data:

@@ -14,6 +14,32 @@ services:
           - /api/v1/users
         strip_path: false
 
+  - name: event-service
+    url: http://event-service:8000
+    routes:
+      - name: event-routes
+        paths:
+          - /api/v1/events
+          - /api/v2/events
+        strip_path: false
+
+  - name: ticket-service
+    url: http://ticket-service:8000
+    routes:
+      - name: ticket-routes
+        paths:
+          - /api/v1/tickets
+        strip_path: false
+
+  - name: payment-service
+    url: http://payment-service:8000
+    routes:
+      - name: payment-routes
+        paths:
+          - /api/v1/payments
+          - /api/v1/payment-settings
+        strip_path: false
+
 plugins:
   - name: correlation-id
     config:

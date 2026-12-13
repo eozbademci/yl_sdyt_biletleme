@@ -1,0 +1,56 @@
+_format_version: "3.0"
+
+# Kong DB-less yapılandırması. Tek giriş noktası: http://localhost:8000
+# Gateway'in görevleri: yönlendirme, korelasyon ID'si üretme, CORS.
+# JWT doğrulama servislerde yapılır; böylece tüm hatalar aynı problem+json formatında döner.
+
+services:
+  - name: auth-service
+    url: http://auth-service:8000
+    routes:
+      - name: auth-routes
+        paths:
+          - /api/v1/auth
+          - /api/v1/users
+        strip_path: false
+
+  - name: event-service
+    url: http://event-service:8000
+    routes:
+      - name: event-routes
+        paths:
+          - /api/v1/events
+          - /api/v2/events
+        strip_path: false
+
+  - name: ticket-service
+    url: http://ticket-service:8000
+    routes:
+      - name: ticket-routes
+        paths:
+          - /api/v1/tickets
+        strip_path: false
+
+  - name: payment-service
+    url: http://payment-service:8000
+    routes:
+      - name: payment-routes
+        paths:
+          - /api/v1/payments
+          - /api/v1/payment-settings
+        strip_path: false
+
+plugins:
+  - name: correlation-id
+    config:
+      header_name: X-Correlation-ID
+      generator: uuid
+      echo_downstream: true
+
+  - name: cors
+    config:
+      origins: ["*"]
+      methods: [GET, POST, PUT, DELETE, OPTIONS]
+      headers: [Authorization, Content-Type, X-Correlation-ID, Idempotency-Key]
+      exposed_headers: [X-Correlation-ID, Location]
+      max_age: 3600

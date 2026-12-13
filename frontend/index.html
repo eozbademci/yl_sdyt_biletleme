@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kampüs Etkinlik ve Biletleme</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Kampüs Etkinlik ve Biletleme</h1>
+    <nav id="nav"></nav>
+    <div id="user-box"></div>
+  </header>
+
+  <div id="toast" hidden></div>
+
+  <main>
+    <!-- Giriş / Kayıt -->
+    <section id="view-auth" hidden>
+      <div class="grid-2">
+        <form id="login-form" class="card">
+          <h2>Giriş Yap</h2>
+          <label>E-posta <input type="email" name="email" required autocomplete="username"></label>
+          <label>Şifre <input type="password" name="password" required autocomplete="current-password"></label>
+          <button type="submit">Giriş Yap</button>
+        </form>
+        <form id="register-form" class="card">
+          <h2>Kayıt Ol</h2>
+          <label>Ad Soyad <input type="text" name="fullName" required minlength="2"></label>
+          <label>E-posta <input type="email" name="email" required autocomplete="username"></label>
+          <label>Şifre (en az 8 karakter) <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+          <button type="submit">Kayıt Ol</button>
+          <p class="muted">Yeni hesaplar STUDENT rolüyle açılır.</p>
+        </form>
+      </div>
+    </section>
+
+    <!-- Etkinlik listesi + satın alma -->
+    <section id="view-events" hidden>
+      <div class="row">
+        <h2>Etkinlikler</h2>
+        <span class="muted">Kaynak: <code>GET /api/v2/events</code> (sayfalı, kalan kontenjanlı)</span>
+      </div>
+      <div id="event-list" class="cards"></div>
+      <div id="event-pager" class="pager"></div>
+
+      <div id="purchase-panel" class="card" hidden>
+        <h2 id="purchase-title">Bilet Satın Al</h2>
+        <form id="purchase-form">
+          <label>Kart numarası (16 hane)
+            <input type="text" name="number" value="4111111111111111" pattern="[0-9]{16}" maxlength="16" required inputmode="numeric">
+          </label>
+          <label>Kart sahibi <input type="text" name="holder" required minlength="2"></label>
+          <p class="muted">Ödeme simüledir. Numarası <strong>0000</strong> ile biten kart reddedilir
+            (ör. <code>4111111111110000</code>); bu durumda ayrılan kontenjanın geri verildiğini görürsünüz.</p>
+          <div class="row">
+            <button type="submit">Satın Al</button>
+            <button type="button" class="secondary" id="purchase-close">Kapat</button>
+          </div>
+        </form>
+        <div id="saga-tracker"></div>
+      </div>
+    </section>
+
+    <!-- Biletlerim -->
+    <section id="view-tickets" hidden>
+      <div class="row">
+        <h2>Biletlerim</h2>
+        <button class="secondary" id="tickets-refresh">Yenile</button>
+      </div>
+      <div id="ticket-list"></div>
+    </section>
+
+    <!-- Yönetim (yalnızca ADMIN) -->
+    <section id="view-admin" hidden>
+      <h2>Yönetim Paneli</h2>
+      <div class="grid-2">
+        <form id="event-form" class="card">
+          <h3 id="event-form-title">Yeni Etkinlik</h3>
+          <input type="hidden" name="id">
+          <label>Başlık <input type="text" name="title" required minlength="3"></label>
+          <label>Açıklama <input type="text" name="description"></label>
+          <label>Yer <input type="text" name="location" required></label>
+          <label>Başlangıç <input type="datetime-local" name="startsAt" required></label>
+          <div class="grid-2">
+            <label>Kapasite <input type="number" name="capacity" min="1" value="50" required></label>
+            <label>Fiyat (TL) <input type="number" name="price" min="0" step="0.01" value="50" required></label>
+          </div>
+          <div class="row">
+            <button type="submit">Kaydet</button>
+            <button type="button" class="secondary" id="event-form-reset">Temizle</button>
+          </div>
+        </form>
+
+        <form id="settings-form" class="card">
+          <h3>Ödeme Simülasyonu</h3>
+          <label class="check"><input type="checkbox" name="forceFailure"> Tüm ödemeleri reddet (telafi senaryosunu göstermek için)</label>
+          <label>İşlem gecikmesi (ms) <input type="number" name="processingDelayMs" min="0" max="10000" step="100"></label>
+          <button type="submit">Ayarları Kaydet</button>
+          <p class="muted">İzleme araçları:
+            <a href="http://localhost:9999" target="_blank" rel="noopener">Merkezi loglar</a> ·
+            <a href="http://localhost:15672" target="_blank" rel="noopener">RabbitMQ paneli</a></p>
+        </form>
+      </div>
+
+      <h3>Etkinlikler</h3>
+      <div id="admin-events"></div>
+      <h3>Tüm Biletler</h3>
+      <div id="admin-tickets"></div>
+      <h3>Ödemeler</h3>
+      <div id="admin-payments"></div>
+      <h3>Kullanıcılar</h3>
+      <div id="admin-users"></div>
+    </section>
+  </main>
+
+  <footer class="muted">Tüm istekler API Gateway üzerinden gider: <code id="api-base"></code></footer>
+  <script src="app.js"></script>
+</body>
+</html>

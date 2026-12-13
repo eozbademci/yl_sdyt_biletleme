@@ -1,0 +1,16 @@
+apis:
+  auth:
+    root: auth.yaml
+  event:
+    root: event.yaml
+  ticket:
+    root: ticket.yaml
+  payment:
+    root: payment.yaml
+
+extends:
+  - recommended
+
+rules:
+  info-license: off
+  no-server-example.com: off

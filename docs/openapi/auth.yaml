@@ -1,0 +1,182 @@
+openapi: 3.0.3
+info:
+  title: Auth Service API
+  version: 1.0.0
+  description: Kullanıcı kaydı, giriş ve JWT üretimi. Kayıt olan herkes STUDENT rolü alır; ADMIN hesabı başlangıçta seed edilir.
+servers:
+  - url: http://localhost:8000
+    description: API Gateway
+
+tags:
+  - name: auth
+    description: Kayıt, giriş ve token işlemleri
+  - name: users
+    description: Kullanıcı yönetimi (ADMIN)
+
+paths:
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Yeni öğrenci kaydı
+      security: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Kullanıcı oluşturuldu
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/users/7
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Giriş yap, JWT al
+      security: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Giriş başarılı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+  /api/v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: getCurrentUser
+      summary: Token sahibinin bilgileri
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Kullanıcı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+  /api/v1/users:
+    get:
+      tags: [users]
+      operationId: listUsers
+      summary: Tüm kullanıcılar (yalnızca ADMIN)
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Kullanıcı listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [email, password, fullName]
+      properties:
+        email:
+          type: string
+          format: email
+          example: ela@ogr.edu.tr
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 72
+          description: bcrypt sınırı nedeniyle en fazla 72 bayt
+        fullName:
+          type: string
+          minLength: 2
+          example: Ela Yılmaz
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    TokenResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          description: Saniye cinsinden geçerlilik süresi
+          example: 3600
+
+    User:
+      type: object
+      required: [id, email, fullName, role]
+      properties:
+        id:
+          type: integer
+          example: 7
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+        role:
+          $ref: './common.yaml#/components/schemas/Role'
+        createdAt:
+          type: string
+          format: date-time

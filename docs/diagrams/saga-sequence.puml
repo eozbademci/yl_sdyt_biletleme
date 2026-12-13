@@ -1,0 +1,56 @@
+@startuml saga-sequence
+title Bilet Satın Alma Saga'sı (orkestrasyon) ve Telafi
+autonumber
+skinparam sequenceMessageAlign center
+
+actor "Öğrenci\n(arayüz)" as U
+participant "API Gateway\n(Kong)" as GW
+participant "Ticket Service\n(orkestratör)" as T
+participant "Event Service" as E
+queue "RabbitMQ" as MQ
+participant "Payment Service" as P
+participant "notify-function\n(serverless)" as F
+
+U -> GW : POST /api/v1/tickets\n(JWT, Idempotency-Key)
+GW -> T : + X-Correlation-ID
+T -> E : GET /api/v1/events/{id} (senkron)
+E --> T : 200 (ACTIVE, kalan > 0)
+T -> T : bilet = PENDING
+T -> MQ : reserve.seat
+T --> U : 202 Accepted (bilet PENDING)
+
+MQ -> E : reserve.seat
+E -> E : reserved_seats + 1\n(atomik UPDATE)
+E -> MQ : seat.reserved
+MQ -> T : seat.reserved
+T -> T : bilet = SEAT_RESERVED
+T -> MQ : process.payment
+MQ -> P : process.payment
+
+alt Ödeme başarılı
+  P -> MQ : payment.succeeded
+  MQ -> T : payment.succeeded
+  T -> T : bilet = CONFIRMED
+  T -> MQ : ticket.confirmed
+  MQ -> F : bildirim: "Biletiniz onaylandı"
+else Ödeme başarısız (TELAFİ)
+  P -> MQ : payment.failed
+  MQ -> T : payment.failed
+  T -> T : failureReason = PAYMENT_DECLINED
+  T -> MQ : release.seat
+  note right of T #FDECEA : Telafi: 9. adımda ayrılan\nkontenjan geri alınır
+  MQ -> E : release.seat
+  E -> E : reserved_seats - 1
+  E -> MQ : seat.released
+  MQ -> T : seat.released
+  T -> T : bilet = CANCELLED
+  T -> MQ : ticket.cancelled
+  MQ -> F : bildirim: "Talebiniz tamamlanamadı"
+end
+
+loop sonuç gelene kadar
+  U -> GW : GET /api/v1/tickets/{id}
+  GW -> T
+  T --> U : durum + geçmiş
+end
+@enduml

@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: Ticket Service API
+  version: 1.0.0
+  description: |
+    Bilet yaşam döngüsü ve satın alma saga'sının orkestratörü.
+    Satın alma asenkron yürür: istek `202 Accepted` ile PENDING bilet döner,
+    arayüz `GET /api/v1/tickets/{ticketId}` ile sonucu takip eder.
+
+    Saga adımları (RabbitMQ):
+    1. `reserve.seat` → `seat.reserved` | `seat.rejected`
+    2. `process.payment` → `payment.succeeded` | `payment.failed`
+    3. Telafi: `payment.failed` → `release.seat` → bilet CANCELLED
+servers:
+  - url: http://localhost:8000
+    description: API Gateway
+
+tags:
+  - name: tickets
+    description: Bilet işlemleri
+
+paths:
+  /api/v1/tickets:
+    post:
+      tags: [tickets]
+      operationId: purchaseTicket
+      summary: Bilet satın al (STUDENT)
+      description: Etkinliğin varlığı Event servisinden senkron kontrol edilir, kalan adımlar asenkron yürür.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: Aynı anahtarla tekrarlanan istek yeni bilet oluşturmaz, ilk isteğin biletini döner.
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequest'
+      responses:
+        '202':
+          description: Talep alındı, saga başlatıldı
+          headers:
+            Location:
+              schema:
+                type: string
+              example: /api/v1/tickets/31
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
+    get:
+      tags: [tickets]
+      operationId: listTickets
+      summary: Biletleri listele
+      description: STUDENT yalnızca kendi biletlerini, ADMIN tüm biletleri görür.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/TicketStatus'
+        - name: eventId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Bilet listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+  /api/v1/tickets/{ticketId}:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: './common.yaml#/components/parameters/CorrelationId'
+    get:
+      tags: [tickets]
+      operationId: getTicket
+      summary: Bilet detayı ve durum geçmişi
+      description: STUDENT başkasının biletine erişirse 404 döner (varlık sızdırılmaz).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Bilet
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
+  /api/v1/tickets/{ticketId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: './common.yaml#/components/parameters/CorrelationId'
+    post:
+      tags: [tickets]
+      operationId: cancelTicket
+      summary: Bileti iptal et (sahibi)
+      description: Yalnızca CONFIRMED bilet iptal edilir. İade ve koltuk iadesi asenkron yürür, sonuç REFUNDED olur.
+      security:
+        - bearerAuth: []
+      responses:
+        '202':
+          description: İptal talebi alındı
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+
+  /api/v1/tickets/{ticketId}/check-in:
+    parameters:
+      - $ref: '#/components/parameters/TicketId'
+      - $ref: './common.yaml#/components/parameters/CorrelationId'
+    post:
+      tags: [tickets]
+      operationId: checkInTicket
+      summary: Etkinlik girişinde bileti kullan (ADMIN)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Bilet USED oldu
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+
+  parameters:
+    TicketId:
+      name: ticketId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  schemas:
+    TicketStatus:
+      type: string
+      enum: [PENDING, SEAT_RESERVED, CONFIRMED, CANCELLED, USED, REFUNDED]
+
+    PurchaseRequest:
+      type: object
+      required: [eventId, card]
+      properties:
+        eventId:
+          type: integer
+          example: 12
+        card:
+          $ref: '#/components/schemas/SimulatedCard'
+
+    SimulatedCard:
+      type: object
+      description: Simüle kart. Numarası 0000 ile biten kart reddedilir. Tam numara saklanmaz, yalnızca son 4 hane tutulur.
+      required: [number, holder]
+      properties:
+        number:
+          type: string
+          pattern: '^[0-9]{16}$'
+          example: '4111111111111111'
+        holder:
+          type: string
+          example: Ela Yılmaz
+
+    StatusChange:
+      type: object
+      required: [status, at]
+      properties:
+        status:
+          $ref: '#/components/schemas/TicketStatus'
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          example: Ödeme reddedildi, kontenjan iade edildi
+
+    Ticket:
+      type: object
+      required: [id, userId, eventId, status, price, createdAt]
+      properties:
+        id:
+          type: integer
+          example: 31
+        userId:
+          type: integer
+        eventId:
+          type: integer
+        status:
+          $ref: '#/components/schemas/TicketStatus'
+        price:
+          type: number
+          format: double
+        failureReason:
+          type: string
+          nullable: true
+          description: Yalnızca CANCELLED biletlerde dolu (ör. SEAT_UNAVAILABLE, PAYMENT_DECLINED).
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/StatusChange'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time

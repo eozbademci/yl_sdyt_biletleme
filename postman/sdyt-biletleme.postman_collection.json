@@ -1,0 +1,3847 @@
+{
+  "info": {
+    "_postman_id": "5d7a1c1e-6f0b-4c53-9a53-2f6c1d1b7e10",
+    "name": "SDYT Kampüs Etkinlik ve Biletleme",
+    "description": "Tüm uç noktalar API Gateway (Kong) üzerinden test edilir. Klasörler sırayla çalıştırılmalıdır; önceki isteklerin kaydettiği değişkenler (token, eventId, ticketId) sonrakilerde kullanılır.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Auth",
+      "description": "",
+      "item": [
+        {
+          "name": "Admin girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const b = pm.response.json();",
+                  "pm.test(\"Bearer token döner\", () => { pm.expect(b.tokenType).to.eql(\"Bearer\"); pm.expect(b.accessToken).to.be.a(\"string\"); });",
+                  "pm.collectionVariables.set(\"adminToken\", b.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Öğrenci kaydı",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\",\n  \"fullName\": \"Postman Öğrenci\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 döner\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const u = pm.response.json();",
+                  "pm.test(\"Yeni kullanıcı STUDENT rolündedir\", () => pm.expect(u.role).to.eql(\"STUDENT\"));",
+                  "pm.test(\"Şifre cevapta yer almaz\", () => { pm.expect(u).to.not.have.property(\"password\"); pm.expect(u).to.not.have.property(\"passwordHash\"); });",
+                  "pm.test(\"Location başlığı var\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/v1/users/\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"studentEmail\", \"postman-\" + Date.now() + \"@ogr.edu.tr\");",
+                  "pm.collectionVariables.set(\"studentPassword\", \"Sifre\" + Date.now());"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aynı e-posta ile kayıt (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\",\n  \"fullName\": \"Postman Öğrenci\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Geçersiz kayıt (kısa şifre, bozuk e-posta)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"gecersiz\",\n  \"password\": \"123\",\n  \"fullName\": \"A\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(400); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Alan bazlı hata listesi döner\", () => pm.expect(pm.response.json().errors).to.be.an(\"array\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Öğrenci girişi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.collectionVariables.set(\"studentToken\", pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Yanlış şifre ile giriş",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"yanlis-sifre\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kendi bilgilerim",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Giriş yapan kullanıcı döner\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"studentEmail\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Token olmadan /me (yetkisiz)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Geçersiz token ile /me",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer gecersiz.token.degeri"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kullanıcı listesi (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Liste döner\", () => pm.expect(pm.response.json()).to.be.an(\"array\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kullanıcı listesi (STUDENT, yasak)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Events",
+      "description": "",
+      "item": [
+        {
+          "name": "Etkinlik oluştur (token yok)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 1\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 2,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik oluştur (STUDENT, yasak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 1\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 2,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik oluştur (geçersiz girdi)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"x\",\n  \"capacity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(400); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Alan bazlı hata listesi döner\", () => pm.expect(pm.response.json().errors).to.be.an(\"array\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik oluştur (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 1\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 2,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201 döner\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const e = pm.response.json();",
+                  "pm.test(\"Etkinlik ACTIVE ve kontenjan tam\", () => { pm.expect(e.status).to.eql(\"ACTIVE\"); pm.expect(e.reservedSeats).to.eql(0); pm.expect(e.remainingCapacity).to.eql(2); });",
+                  "pm.test(\"Location başlığı var\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/events/\" + e.id));",
+                  "pm.collectionVariables.set(\"eventId\", e.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik detayı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Doğru etkinlik döner\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"eventId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Olmayan etkinlik",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/99999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "99999999"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinliği güncelle (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 2\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 2,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Yer güncellendi\", () => pm.expect(pm.response.json().location).to.eql(\"Lab 2\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinliği güncelle (STUDENT, yasak)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 1\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 2,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik listesi v1 (dizi, sayfalama yok)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const list = pm.response.json();",
+                  "pm.test(\"v1 düz dizi döner\", () => pm.expect(list).to.be.an(\"array\").and.not.empty);",
+                  "pm.test(\"v1 kalan kontenjan içermez\", () => pm.expect(list[0]).to.not.have.property(\"remainingCapacity\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik listesi v2 (sayfalı, kalan kontenjanlı)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/events?page=1&size=5&status=ACTIVE",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                },
+                {
+                  "key": "status",
+                  "value": "ACTIVE"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const page = pm.response.json();",
+                  "pm.test(\"v2 sayfa bilgisi döner\", () => { pm.expect(page.page).to.eql(1); pm.expect(page.size).to.eql(5); pm.expect(page).to.have.property(\"totalItems\"); pm.expect(page).to.have.property(\"totalPages\"); });",
+                  "pm.test(\"v2 kalan kontenjan içerir\", () => pm.expect(page.items[0]).to.have.property(\"remainingCapacity\"));",
+                  "pm.test(\"Sayfa boyutu aşılmaz\", () => pm.expect(page.items.length).to.be.at.most(5));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinlik listesi v2 (geçersiz sayfa boyutu)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v2/events?size=1000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "1000"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(400); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Payment Settings",
+      "description": "",
+      "item": [
+        {
+          "name": "Ayarları getir (STUDENT, yasak)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ayarları güncelle (geçersiz gecikme)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceFailure\": false,\n  \"processingDelayMs\": 99999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(400); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ayarları güncelle (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceFailure\": false,\n  \"processingDelayMs\": 200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ayarları getir (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Kaydedilen ayarlar döner\", () => { const s = pm.response.json(); pm.expect(s.forceFailure).to.eql(false); pm.expect(s.processingDelayMs).to.eql(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Saga - Başarılı Satın Alma",
+      "description": "Kritik iş akışı: bilet PENDING → SEAT_RESERVED → CONFIRMED.",
+      "item": [
+        {
+          "name": "Satın alma (token yok)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Satın alma (ADMIN, yasak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Satın alma (geçersiz kart numarası)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"1234\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400 döner\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(400); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Satın alma (olmayan etkinlik)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": 99999999,\n  \"card\": {\n    \"number\": \"4111111111111111\",\n    \"holder\": \"Test Ogrenci\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Satın alma (saga başlar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet PENDING olarak oluşur\", () => pm.expect(t.status).to.eql(\"PENDING\"));",
+                  "pm.test(\"Location başlığı bileti gösterir\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\" + t.id));",
+                  "pm.collectionVariables.set(\"ticketId\", t.id);"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Aynı Idempotency-Key ile tekrar (yeni bilet oluşmaz)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"İlk isteğin bileti döner\", () => pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\"ticketId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bilet onaylandı mı?",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu CONFIRMED\", () => pm.expect(t.status).to.eql(\"CONFIRMED\"));",
+                  "pm.test(\"Durum geçmişi PENDING → SEAT_RESERVED → CONFIRMED\", () => pm.expect(t.history.map(h => h.status)).to.eql([\"PENDING\", \"SEAT_RESERVED\", \"CONFIRMED\"]));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan bir azaldı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ayrılmış koltuk sayısı 1\", () => pm.expect(pm.response.json().reservedSeats).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Biletlerim",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets?status=CONFIRMED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "CONFIRMED"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const list = pm.response.json();",
+                  "pm.test(\"Yalnızca kendi biletlerim listelenir\", () => pm.expect(list.every(t => t.status === \"CONFIRMED\")).to.be.true);",
+                  "pm.test(\"Yeni bilet listede\", () => pm.expect(list.map(t => t.id)).to.include(Number(pm.collectionVariables.get(\"ticketId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tüm biletler (ADMIN, etkinliğe göre)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets?eventId={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "eventId",
+                  "value": "{{eventId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Etkinliğin biletleri döner\", () => pm.expect(pm.response.json().length).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Biletler (token yok)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Olmayan bilet",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/99999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "99999999"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ödeme kaydı (ADMIN, bilete göre)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?ticketId={{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const p = pm.response.json();",
+                  "pm.test(\"Ödeme SUCCEEDED\", () => { pm.expect(p.length).to.eql(1); pm.expect(p[0].status).to.eql(\"SUCCEEDED\"); pm.expect(p[0].amount).to.eql(40); });",
+                  "pm.test(\"Yalnızca kartın son 4 hanesi tutulur\", () => pm.expect(p[0].cardLast4).to.eql(\"1111\"));",
+                  "pm.collectionVariables.set(\"paymentId\", p[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ödeme detayı (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/{{paymentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "{{paymentId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Olmayan ödeme",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments/99999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments",
+                "99999999"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404 döner\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(404); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ödemeler (STUDENT, yasak)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Saga - Ödeme Hatası ve Telafi",
+      "description": "Ödeme başarısız olunca ayrılan kontenjan geri verilir (release.seat) ve bilet CANCELLED olur.",
+      "item": [
+        {
+          "name": "Reddedilecek kartla satın alma",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111110000\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet PENDING olarak oluşur\", () => pm.expect(t.status).to.eql(\"PENDING\"));",
+                  "pm.test(\"Location başlığı bileti gösterir\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\" + t.id));",
+                  "pm.collectionVariables.set(\"failedTicketId\", t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bilet iptal edildi mi? (telafi)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{failedTicketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{failedTicketId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu CANCELLED\", () => pm.expect(t.status).to.eql(\"CANCELLED\"));",
+                  "pm.test(\"Hata nedeni PAYMENT_DECLINED\", () => pm.expect(t.failureReason).to.eql(\"PAYMENT_DECLINED\"));",
+                  "pm.test(\"Geçmişte kontenjan ayrılmış, sonra iptal edilmiş\", () => { const s = t.history.map(h => h.status); pm.expect(s).to.include(\"SEAT_RESERVED\"); pm.expect(s[s.length - 1]).to.eql(\"CANCELLED\"); });"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan geri verildi (hâlâ 1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ayrılmış koltuk sayısı 1\", () => pm.expect(pm.response.json().reservedSeats).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Başarısız ödeme kaydı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?ticketId={{failedTicketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "ticketId",
+                  "value": "{{failedTicketId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ödeme FAILED\", () => { const p = pm.response.json(); pm.expect(p[0].status).to.eql(\"FAILED\"); pm.expect(p[0].failureReason).to.eql(\"PAYMENT_DECLINED\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hata simülasyonunu aç (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceFailure\": true,\n  \"processingDelayMs\": 200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Geçerli kartla satın alma (simülasyon açık)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet PENDING olarak oluşur\", () => pm.expect(t.status).to.eql(\"PENDING\"));",
+                  "pm.test(\"Location başlığı bileti gösterir\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\" + t.id));",
+                  "pm.collectionVariables.set(\"forcedTicketId\", t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Simülasyon açıkken bilet iptal edildi mi?",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{forcedTicketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{forcedTicketId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu CANCELLED\", () => pm.expect(t.status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan yine geri verildi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ayrılmış koltuk sayısı 1\", () => pm.expect(pm.response.json().reservedSeats).to.eql(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hata simülasyonunu kapat (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceFailure\": false,\n  \"processingDelayMs\": 200\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İptal edilmiş bileti iptal etme (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{failedTicketId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{failedTicketId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. İptal ve İade",
+      "description": "",
+      "item": [
+        {
+          "name": "Bileti iptal et (token yok)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401 döner\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(401); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Onaylı bileti iptal et",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bilet iade edildi mi?",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu REFUNDED\", () => pm.expect(t.status).to.eql(\"REFUNDED\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan iade edildi",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ayrılmış koltuk sayısı 0\", () => pm.expect(pm.response.json().reservedSeats).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İade edilen ödeme kaydı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payments?status=REFUNDED&ticketId={{ticketId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payments"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REFUNDED"
+                },
+                {
+                  "key": "ticketId",
+                  "value": "{{ticketId}}"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ödeme REFUNDED\", () => pm.expect(pm.response.json()[0].status).to.eql(\"REFUNDED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İade edilmiş bileti tekrar iptal etme (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7. Check-in ve Kontenjan Sınırı",
+      "description": "",
+      "item": [
+        {
+          "name": "Satın alma (1/2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet PENDING olarak oluşur\", () => pm.expect(t.status).to.eql(\"PENDING\"));",
+                  "pm.test(\"Location başlığı bileti gösterir\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\" + t.id));",
+                  "pm.collectionVariables.set(\"ticketA\", t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bilet A onaylandı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketA}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketA}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu CONFIRMED\", () => pm.expect(t.status).to.eql(\"CONFIRMED\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in (STUDENT, yasak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketA}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketA}}",
+                "check-in"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check-in (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketA}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketA}}",
+                "check-in"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Bilet USED oldu\", () => pm.expect(pm.response.json().status).to.eql(\"USED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İkinci kez check-in (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketA}}/check-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketA}}",
+                "check-in"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Satın alma (2/2, son koltuk)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 202 döner\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet PENDING olarak oluşur\", () => pm.expect(t.status).to.eql(\"PENDING\"));",
+                  "pm.test(\"Location başlığı bileti gösterir\", () => pm.expect(pm.response.headers.get(\"Location\")).to.eql(\"/api/v1/tickets/\" + t.id));",
+                  "pm.collectionVariables.set(\"ticketB\", t.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Bilet B onaylandı",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketB}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketB}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu CONFIRMED\", () => pm.expect(t.status).to.eql(\"CONFIRMED\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan doldu",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Ayrılmış koltuk sayısı 2\", () => pm.expect(pm.response.json().reservedSeats).to.eql(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kontenjan doluyken satın alma (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kapasiteyi ayrılanın altına düşürme (çakışma)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Test Etkinliği\",\n  \"description\": \"Otomatik test\",\n  \"location\": \"Lab 1\",\n  \"startsAt\": \"2027-03-01T18:00:00Z\",\n  \"capacity\": 1,\n  \"price\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8. Etkinlik İptali",
+      "description": "",
+      "item": [
+        {
+          "name": "Etkinliği iptal et (STUDENT, yasak)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403 döner\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(403); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Etkinliği iptal et (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "pm.test(\"Etkinlik CANCELLED\", () => pm.expect(pm.response.json().status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İptal edilmiş etkinliği tekrar iptal etme (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/events/{{eventId}}/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "events",
+                "{{eventId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Onaylı bilet otomatik iade edildi mi?",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets/{{ticketB}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets",
+                "{{ticketB}}"
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);",
+                  "const t = pm.response.json();",
+                  "pm.test(\"Bilet durumu REFUNDED\", () => pm.expect(t.status).to.eql(\"REFUNDED\"));"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Saga asenkron yürür: sonucun oluşması için kısa bir süre beklenir.",
+                  "setTimeout(() => {}, 2500);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "İptal edilmiş etkinliğe satın alma (çakışma)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{studentToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tickets",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tickets"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eventId\": {{eventId}},\n  \"card\": {\"number\": \"4111111111111111\", \"holder\": \"Test Ogrenci\"}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409 döner\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Hata formatı problem+json (RFC 7807)\", () => {",
+                  "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "  const p = pm.response.json();",
+                  "  pm.expect(p).to.have.property(\"type\"); pm.expect(p).to.have.property(\"title\");",
+                  "  pm.expect(p.status).to.eql(409); pm.expect(p).to.have.property(\"correlationId\");",
+                  "});",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Varsayılan ödeme ayarlarına dön",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/payment-settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "payment-settings"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"forceFailure\": false,\n  \"processingDelayMs\": 1500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200 döner\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"X-Correlation-ID başlığı var\", () => pm.expect(pm.response.headers.get(\"X-Correlation-ID\")).to.be.a(\"string\").and.not.empty);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "studentToken",
+      "value": ""
+    },
+    {
+      "key": "studentEmail",
+      "value": ""
+    },
+    {
+      "key": "studentPassword",
+      "value": ""
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "ticketId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "failedTicketId",
+      "value": ""
+    },
+    {
+      "key": "forcedTicketId",
+      "value": ""
+    },
+    {
+      "key": "ticketA",
+      "value": ""
+    },
+    {
+      "key": "ticketB",
+      "value": ""
+    },
+    {
+      "key": "idempotencyKey",
+      "value": ""
+    }
+  ]
+}

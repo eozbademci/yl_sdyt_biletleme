@@ -1,0 +1,32 @@
+@startuml ticket-state
+title Bilet Durum Diyagramı
+skinparam state {
+  BackgroundColor<<final>> #E8F5E9
+  BackgroundColor<<failed>> #FDECEA
+}
+
+[*] --> PENDING : POST /api/v1/tickets\n(202 Accepted)
+
+PENDING --> SEAT_RESERVED : seat.reserved\n/ process.payment gönder
+PENDING --> CANCELLED : seat.rejected\n(kontenjan dolu / etkinlik kapalı)
+
+SEAT_RESERVED --> CONFIRMED : payment.succeeded
+SEAT_RESERVED --> CANCELLED : payment.failed\n/ release.seat (TELAFİ)\nseat.released
+
+CONFIRMED --> USED : POST .../check-in (ADMIN)
+CONFIRMED --> REFUNDED : POST .../cancel veya event.cancelled\n/ refund.payment, release.seat
+
+state CANCELLED <<failed>>
+state USED <<final>>
+state REFUNDED <<final>>
+
+CANCELLED --> [*]
+USED --> [*]
+REFUNDED --> [*]
+
+note right of SEAT_RESERVED
+  Kontenjan Event servisinde ayrılmıştır.
+  Ödeme alınamazsa bu ayırma
+  geri alınmak zorundadır.
+end note
+@enduml

@@ -1,0 +1,60 @@
+name: CI
+
+# Her push ve pull request'te: API sözleşmeleri denetlenir, sistem Docker Compose ile
+# ayağa kaldırılır ve Postman koleksiyonu Newman ile API Gateway üzerinden çalıştırılır.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  openapi-lint:
+    name: OpenAPI sözleşmelerini denetle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Redocly lint
+        working-directory: docs/openapi
+        run: npx --yes @redocly/cli@1 lint
+
+  api-tests:
+    name: Postman testleri (Newman)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sistemi ayağa kaldır
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Servis durumları
+        run: docker compose ps
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Postman koleksiyonunu çalıştır
+        run: >
+          npx --yes newman@6 run postman/sdyt-biletleme.postman_collection.json
+          -e postman/sdyt-local.postman_environment.json
+          --reporters cli,junit --reporter-junit-export newman-results.xml
+
+      - name: Test sonuçlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-results
+          path: newman-results.xml
+          if-no-files-found: ignore
+
+      - name: Hata durumunda servis logları
+        if: failure()
+        run: docker compose logs --no-color --tail 200
+
+      - name: Sistemi kapat
+        if: always()
+        run: docker compose down -v

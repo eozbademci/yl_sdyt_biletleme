@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: Payment Service API
+  version: 1.0.0
+  description: |
+    Simüle ödeme servisi. Ödeme alma ve iade REST üzerinden değil, RabbitMQ üzerinden tetiklenir
+    (`process.payment` → `payment.succeeded` | `payment.failed`, `refund.payment` → `payment.refunded`).
+    REST uç noktaları yalnızca ADMIN'in kayıtları görmesi ve demo için hata simülasyonunu açıp kapatması içindir.
+servers:
+  - url: http://localhost:8000
+    description: API Gateway
+
+tags:
+  - name: payments
+    description: Ödeme kayıtları (ADMIN)
+  - name: settings
+    description: Simülasyon ayarları (ADMIN)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/payments:
+    get:
+      tags: [payments]
+      operationId: listPayments
+      summary: Ödemeleri listele
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/PaymentStatus'
+        - name: ticketId
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ödeme listesi
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+
+  /api/v1/payments/{paymentId}:
+    get:
+      tags: [payments]
+      operationId: getPayment
+      summary: Ödeme detayı
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Ödeme
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+
+  /api/v1/payment-settings:
+    get:
+      tags: [settings]
+      operationId: getPaymentSettings
+      summary: Hata simülasyonu ayarlarını getir
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Ayarlar
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSettings'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+    put:
+      tags: [settings]
+      operationId: updatePaymentSettings
+      summary: Hata simülasyonu ayarlarını güncelle
+      parameters:
+        - $ref: './common.yaml#/components/parameters/CorrelationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentSettings'
+      responses:
+        '200':
+          description: Güncellendi
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentSettings'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      $ref: './common.yaml#/components/securitySchemes/bearerAuth'
+
+  schemas:
+    PaymentStatus:
+      type: string
+      enum: [SUCCEEDED, FAILED, REFUNDED]
+
+    Payment:
+      type: object
+      required: [id, ticketId, userId, amount, currency, status, createdAt]
+      properties:
+        id:
+          type: integer
+        ticketId:
+          type: integer
+        userId:
+          type: integer
+        amount:
+          type: number
+          format: double
+          example: 50
+        currency:
+          type: string
+          example: TRY
+        status:
+          $ref: '#/components/schemas/PaymentStatus'
+        cardLast4:
+          type: string
+          example: '1111'
+        failureReason:
+          type: string
+          nullable: true
+          example: PAYMENT_DECLINED
+        createdAt:
+          type: string
+          format: date-time
+
+    PaymentSettings:
+      type: object
+      required: [forceFailure]
+      properties:
+        forceFailure:
+          type: boolean
+          description: true ise tüm ödemeler reddedilir (canlı demoda telafiyi göstermek için).
+          example: false
+        processingDelayMs:
+          type: integer
+          minimum: 0
+          maximum: 10000
+          default: 1500
+          description: Asenkron akışın arayüzde görünmesi için yapay gecikme.

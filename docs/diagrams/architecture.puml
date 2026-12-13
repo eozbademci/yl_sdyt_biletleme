@@ -1,0 +1,61 @@
+@startuml architecture
+title Sistem Mimarisi
+skinparam componentStyle rectangle
+skinparam defaultTextAlignment center
+skinparam nodesep 40
+skinparam ranksep 50
+
+actor "Öğrenci / Admin\n(tarayıcı)" as User
+
+node "Web Arayüzü\n(nginx :3000)\nHTML + JavaScript" as FE
+node "API Gateway\nKong :8000\nyönlendirme, korelasyon ID, CORS" as GW
+
+package "Servisler (dışarıya kapalı)" {
+  component "Auth Service\nkullanıcı, JWT" as AUTH
+  component "Event Service\netkinlik, kontenjan\n(v1 + v2)" as EVENT
+  component "Ticket Service\nbilet, saga orkestratörü" as TICKET
+  component "Payment Service\nsimüle ödeme, iade" as PAY
+}
+
+database "auth-db\nPostgreSQL" as ADB
+database "event-db\nPostgreSQL" as EDB
+database "ticket-db\nPostgreSQL" as TDB
+database "payment-db\nPostgreSQL" as PDB
+
+queue "RabbitMQ\nexchange: sdyt.saga (topic)\nevent.commands | payment.commands\nticket.saga | notification.events" as MQ
+
+package "Serverless" {
+  component "function-trigger\n(olay kaynağı eşlemesi)" as TRG
+  component "notify-function\nAWS Lambda (RIE)\nbildirim" as FN
+}
+
+node "Merkezi Loglama\nDozzle :9999\n(tüm JSON loglar)" as LOG
+
+User --> FE : sayfa
+User --> GW : REST / JSON\n(JWT)
+FE ..> GW : fetch()
+
+GW --> AUTH : /api/v1/auth, /users
+GW --> EVENT : /api/v1/events, /api/v2/events
+GW --> TICKET : /api/v1/tickets
+GW --> PAY : /api/v1/payments,\n/payment-settings
+
+AUTH --> ADB
+EVENT --> EDB
+TICKET --> TDB
+PAY --> PDB
+
+TICKET --> EVENT : senkron REST\n(etkinlik var mı?)
+
+TICKET <--> MQ : komut / olay
+EVENT <--> MQ : reserve.seat,\nrelease.seat
+PAY <--> MQ : process.payment,\nrefund.payment
+MQ --> TRG : ticket.confirmed |\ncancelled | refunded
+TRG --> FN : HTTP invoke
+
+AUTH ..> LOG
+EVENT ..> LOG
+TICKET ..> LOG
+PAY ..> LOG
+FN ..> LOG
+@enduml

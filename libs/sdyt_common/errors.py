@@ -19,6 +19,7 @@ _TITLES = {
     405: "Metot desteklenmiyor",
     409: "Çakışma",
     500: "Sunucu hatası",
+    503: "Servis kullanılamıyor",
 }
 _CODES = {
     400: "validation",
@@ -28,6 +29,7 @@ _CODES = {
     405: "method-not-allowed",
     409: "conflict",
     500: "internal",
+    503: "service-unavailable",
 }
 
 log = logging.getLogger("errors")

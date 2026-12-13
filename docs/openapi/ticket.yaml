@@ -65,6 +65,8 @@ paths:
           $ref: './common.yaml#/components/responses/NotFound'
         '409':
           $ref: './common.yaml#/components/responses/Conflict'
+        '503':
+          $ref: './common.yaml#/components/responses/ServiceUnavailable'
     get:
       tags: [tickets]
       operationId: listTickets

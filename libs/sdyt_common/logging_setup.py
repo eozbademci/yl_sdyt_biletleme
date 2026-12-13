@@ -39,3 +39,4 @@ def setup_logging(service: str, level: int = logging.INFO) -> None:
         logging.getLogger(name).handlers = []
         logging.getLogger(name).propagate = True
     logging.getLogger("uvicorn.access").disabled = True
+    logging.getLogger("pika").setLevel(logging.WARNING)  # bağlantı ayrıntıları logu kirletmesin
